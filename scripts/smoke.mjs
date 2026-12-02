@@ -2,10 +2,15 @@ import { bookingUrlFromInput, openSlots } from "../src/lookup.js";
 import { openSession } from "../src/session.js";
 import { normalizePendingRow } from "../src/playbycourt-api.js";
 import { parsePendingRunAt } from "../src/schedule-pending.js";
-import { requirePartnerName } from "../src/checkout.js";
+import { requirePartnerName, compactDateChipLabel } from "../src/checkout.js";
 
 if (parsePendingRunAt("13:00").hour !== 13 || parsePendingRunAt("15:52").minute !== 52) {
   throw new Error("parsePendingRunAt mismatch");
+}
+
+const dec3Chip = compactDateChipLabel("2026-12-03", "America/New_York");
+if (dec3Chip !== "THU 03") {
+  throw new Error(`compactDateChipLabel should zero-pad days (got "${dec3Chip}")`);
 }
 
 const row = normalizePendingRow({

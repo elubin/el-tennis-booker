@@ -283,7 +283,8 @@ export async function selectDate(page, date) {
   throw lastError || new Error(`Could not select ${date} on the booking page. Nothing was booked.`);
 }
 
-function compactDateChipLabel(date, timeZone = process.env.TZ || "America/New_York") {
+/** PlayByPoint date chips use zero-padded days (e.g. THU 03). */
+export function compactDateChipLabel(date, timeZone = process.env.TZ || "America/New_York") {
   const [year, month, day] = date.split("-").map(Number);
   const utcGuess = Date.UTC(year, month - 1, day, 12, 0, 0);
   const weekday = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" })
@@ -291,7 +292,13 @@ function compactDateChipLabel(date, timeZone = process.env.TZ || "America/New_Yo
     .replace(/\./g, "")
     .toUpperCase()
     .slice(0, 3);
-  return `${weekday} ${day}`;
+  return `${weekday} ${String(day).padStart(2, "0")}`;
+}
+
+function dayInButtonPattern(day) {
+  const plain = String(day);
+  const padded = plain.padStart(2, "0");
+  return padded === plain ? escapeRegex(plain) : `(?:${escapeRegex(padded)}|${escapeRegex(plain)})`;
 }
 
 async function trySelectDateOnce(page, date) {
@@ -313,10 +320,11 @@ async function trySelectDateOnce(page, date) {
     await byData.first().click();
     return;
   }
+  const dayPattern = dayInButtonPattern(hints.day);
   const monthPatterns = [hints.monthName, hints.monthShort].map(escapeRegex).join("|");
   const labeled = page.getByRole("button", {
     name: new RegExp(
-      `(${monthPatterns})\\s*\\.?\\s*${hints.day}\\b|${hints.weekdayLong}[,\\s]+.*\\b${hints.day}\\b|${hints.weekday}[,\\s]+.*\\b${hints.day}\\b`,
+      `(${monthPatterns})\\s*\\.?\\s*${dayPattern}\\b|${hints.weekdayLong}[,\\s]+.*\\b${dayPattern}\\b|${hints.weekday}[,\\s]+.*\\b${dayPattern}\\b`,
       "i",
     ),
   });
@@ -331,7 +339,7 @@ async function trySelectDateOnce(page, date) {
     const button = buttons.nth(index);
     if (!(await button.isVisible().catch(() => false))) continue;
     const text = (await button.innerText()).replace(/\s+/g, " ");
-    const hasDay = new RegExp(`\\b${hints.day}\\b`).test(text);
+    const hasDay = new RegExp(`\\b${dayPattern}\\b`).test(text);
     const folded = text.toLowerCase();
     const hasWeekday =
       folded.includes(hints.weekday.toLowerCase()) || folded.includes(hints.weekdayLong.toLowerCase());
