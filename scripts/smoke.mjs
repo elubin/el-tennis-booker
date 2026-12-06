@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { bookingUrlFromInput, openSlots } from "../src/lookup.js";
 import { openSession } from "../src/session.js";
 import { normalizePendingRow } from "../src/playbycourt-api.js";
@@ -11,6 +14,14 @@ if (parsePendingRunAt("13:00").hour !== 13 || parsePendingRunAt("15:52").minute 
 const dec3Chip = compactDateChipLabel("2026-12-03", "America/New_York");
 if (dec3Chip !== "THU 03") {
   throw new Error(`compactDateChipLabel should zero-pad days (got "${dec3Chip}")`);
+}
+
+const settingsClient = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "../src/settings-client.js"),
+  "utf8",
+);
+if (!settingsClient.includes("postAndReplace") || !settingsClient.includes("bindSettingsPage")) {
+  throw new Error("settings-client.js missing page handlers");
 }
 
 const row = normalizePendingRow({

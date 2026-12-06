@@ -1,4 +1,9 @@
 import { createServer, request as httpRequest } from "node:http";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const SETTINGS_CLIENT_JS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "settings-client.js"), "utf8");
 import { resolveBookingUrl, materializeBookingConfigFromEnv } from "./config.js";
 import { lookupAvailability } from "./lookup.js";
 import { closePreviewSession, previewCheckout } from "./checkout.js";
@@ -23,6 +28,9 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (path.startsWith("/live-view/")) return proxyNovnc(req, res);
+    if (req.method === "GET" && path === "/settings-client.js") {
+      return sendJs(res, 200, SETTINGS_CLIENT_JS);
+    }
     if (req.method === "GET" && (path === "/" || path === "/settings" || path === "/settings/")) {
       return send(res, 200, page({}));
     }
@@ -177,52 +185,7 @@ function page({ message = "", lookup = null, pending = null } = {}) {
   </div>
   ${queue}
   ${times}
-  <script>
-    const actionIds = ["lookup", "queue", "automate"];
-    function disableActions(activeId, busyLabel) {
-      for (const id of actionIds) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        el.disabled = true;
-        if (id === activeId && busyLabel) el.textContent = busyLabel;
-      }
-    }
-    document.getElementById("lookup").addEventListener("click", async () => {
-      disableActions("lookup", "Signing in…");
-      await postAndReplace({ action: "lookup" });
-    });
-    document.getElementById("queue").addEventListener("click", async () => {
-      disableActions("queue", "Querying…");
-      await postAndReplace({ action: "queue" });
-    });
-    document.getElementById("automate").addEventListener("click", async () => {
-      disableActions("automate", "Booking…");
-      await postAndReplace({ action: "automate" });
-    });
-    for (const button of document.querySelectorAll(".slot")) {
-      button.addEventListener("click", async () => {
-        button.disabled = true;
-        button.textContent = "Opening Book page…";
-        await postAndReplace({
-          action: "checkout",
-          date: button.dataset.date,
-          surface: button.dataset.surface,
-          seconds: Number(button.dataset.seconds),
-          label: button.dataset.label,
-        });
-      });
-    }
-    async function postAndReplace(body) {
-      const response = await fetch(location.pathname || "/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      document.open();
-      document.write(await response.text());
-      document.close();
-    }
-  </script>
+  <script src="/settings-client.js"></script>
 </body>
 </html>`;
 }
@@ -287,6 +250,14 @@ function send(res, status, body) {
   const headers = { "Content-Type": html ? "text/html; charset=utf-8" : "text/plain; charset=utf-8" };
   if (html) headers["Cache-Control"] = "no-store";
   res.writeHead(status, headers);
+  res.end(body);
+}
+
+function sendJs(res, status, body) {
+  res.writeHead(status, {
+    "Content-Type": "application/javascript; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
   res.end(body);
 }
 
